@@ -1,6 +1,6 @@
 ---
 name: psq-measure
-description: Measure a PageSpeed Quest recording by replaying it through Lighthouse — repeat runs and take medians, read summary.md, dig the bottleneck evidence (LCP element and phases, request waterfall, script cost, third parties, failing insights) out of lighthouse.report.json, map it back to files in the inventory, and check the page still renders with a screenshot diff. Use to measure a baseline, to measure a trial edit, to find out where the load time goes, or to decide whether a change made a real difference.
+description: Measure a PageSpeed Quest recording by replaying it through Lighthouse — repeat runs and take medians, read summary.md, dig the bottleneck evidence (LCP element and phases, request waterfall, script cost, third parties, failing insights) out of lighthouse.report.json, map it back to files in the inventory, and check the page still renders with a screenshot diff and still sends the same requests (psq requests compare). Use to measure a baseline, to measure a trial edit, to find out where the load time goes, or to decide whether a change made a real difference.
 license: GPL-3.0-or-later
 compatibility: Requires a PageSpeed Quest project (see psq-install) and an inventory produced by psq-record. jq is used to read the Lighthouse JSON. Playback is fully local; no traffic reaches the recorded site.
 allowed-tools: Bash(npx:*) Bash(mkdir:*) Bash(ls:*) Bash(cat:*) Bash(diff:*) Bash(jq:*) Bash(open:*) Read Write Glob Grep
@@ -81,6 +81,7 @@ more runs before deciding, or call it no effect.
 | `lighthouse.report.html` | the same, for a human (`open` it) |
 | `lighthouse.digest.png` | score and metrics as one image, for the report |
 | `lighthouse-0.trace.json` | the Chrome trace, for a deep dive in DevTools' Performance panel |
+| `requests.jsonl` | every request the playback proxy answered, one JSON line each — for `psq requests compare` |
 
 `summary.md` is for a quick look and for the *Traffic* table; use `metrics.jq`
 for any number you will compare or report.
@@ -170,6 +171,26 @@ Read `capture-diff.txt` and look at `capture-diff.png`. `capture` replays at
 full speed (no latency, no bandwidth limit) because it answers *what* the page
 looks like — never take a timing from it.
 
+## Check the page still sends the same requests
+
+A screenshot cannot show that a beacon, a tag or an API call stopped firing.
+Every playback run (`lighthouse`, `loadshow`, `capture`) already wrote
+`requests.jsonl` into its `-a` directory, so compare the runs you have:
+
+```bash
+npx psq requests compare -b ./artifacts/baseline-1 ./artifacts/baseline-2 ./artifacts/baseline-3 \
+                         -t ./artifacts/t03-*
+```
+
+Read *Lost* (sent by the baseline, not by the trial) and *New 404* (the trial
+asked for something the recording does not have). *Flaky* lists requests that
+vary between runs of the same side and are not judged — that is why `-b` needs
+at least two runs. If one URL shows up as both Lost and Gained, a random
+parameter slipped through: add `--drop-param <name>`. Rules for a site go in a
+JSON file passed with `--rules` (format: `npx psq llm`, chapter "Measuring").
+A Lost or New 404 that the user did not agree to is a reason to reject the
+trial, like a visual change.
+
 ## Failure modes
 
 | Symptom | Cause | Fix |
@@ -182,4 +203,7 @@ looks like — never take a timing from it.
 | an insight's savings never move however much you edit | it is one the recording cannot model (cache, protocol, interaction) | report it as out of scope for the replay |
 | `jq: Cannot iterate over null` on an insight | that insight has no items for this page | read `.details` and move on |
 | faster score, broken page | something the page needs was removed | always run the capture comparison after a structural edit |
+| a tag no longer fires, the screenshot is identical | the edit broke what sends it | `psq requests compare`, read Lost and New 404 |
+| requests compare: same URL in Lost and Gained | a per-run random parameter was not dropped | `--drop-param <name>` |
+| requests compare: an image Lost by 1 on an unchanged page | it is re-fetched while the page stays open (carousel); repeats vary with run length | `--ignore-counts` |
 | timings look impossibly fast | a number was read from a `capture` run | timings only from `lighthouse playback` |

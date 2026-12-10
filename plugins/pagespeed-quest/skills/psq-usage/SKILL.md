@@ -109,6 +109,9 @@ npx psq capture -a ./artifacts/t01-capture \
 # e. measure
 for n in 1 2 3; do npx psq lighthouse -a ./artifacts/t01-<slug>-$n playback; done
 jq -s -r -f metrics.jq artifacts/t01-<slug>-*/lighthouse.report.json
+
+# f. does the page still send what it sent? (each run wrote requests.jsonl)
+npx psq requests compare -b ./artifacts/baseline-* -t ./artifacts/t01-<slug>-*
 ```
 
 Compare with the current reference — the latest adopted trial, or the baseline
@@ -119,6 +122,7 @@ if nothing has been adopted yet. Then decide:
 | medians clearly better than the reference (beyond the spread), page renders the same | **adopt**: `rm -rf accepted && cp -r inventory accepted`; this trial becomes the reference |
 | no difference beyond the spread | **reject**, or measure two more runs per side if it is close |
 | worse, or the capture shows a broken or changed page | **reject**, or fix the edit and run it again as a new trial |
+| requests compare shows *Lost* or *New 404* the user did not agree to | **reject**, or fix the edit — something stopped being sent or now fails |
 
 Rejecting needs no clean-up — the next trial starts again from `accepted/`.
 Never adopt on a single run, and never adopt a change that alters what the page

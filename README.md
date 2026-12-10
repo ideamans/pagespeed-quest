@@ -104,6 +104,18 @@ This generates a diff image at `artifacts/capture-diff.png` and a summary at `ar
 yarn psq capture --compare baseline.png --baseline-label "Before" --current-label "After"
 ```
 
+### Checking that an edit still sends the same requests
+
+Every playback run (`lighthouse playback`, `loadshow playback`, `capture`) writes `artifacts/requests.jsonl`: one JSON line per request the playback proxy answered (method, URL, whether the recording had it, the status returned, and a summary of the POST body). Compare the runs of two states, ignoring order:
+
+```sh
+yarn psq requests compare -b ./artifacts/baseline-1 ./artifacts/baseline-2 -t ./artifacts/trial-1 ./artifacts/trial-2
+```
+
+The result lists requests that were **lost** (sent by every base run, fewer times by the target), **gained**, **new 404** (requested by the target but not in the recording) and **flaky** (counts vary between runs of the same side, not judged). Random numbers, timestamps and cache busters are removed before comparing, and known beacons (Google Analytics, Meta Pixel, Google Ads, Microsoft UET, TikTok) are reduced to their account and event. Add site-specific rules with `--drop-param`, `--ignore` or `--rules <file.json>`; print JSON with `--json`; exit with 1 on lost requests or new 404s with `--fail-on-diff`; compare only whether each request was sent, not how often, with `--ignore-counts`. See `psq llm` (chapter "Measuring") for the rule format.
+
+`psq proxy --request-log <file>` writes the same log while you browse through the standalone proxy.
+
 ## Launching the proxy
 
 You can launch the proxy with the following command.

@@ -68,6 +68,7 @@ The codebase follows a modular architecture with clear separation of concerns:
    - **Webshot** (`webshot.ts`): Captures screenshots and generates visual diffs via `static-webshot`
    - Lighthouse and Loadshow can work in recording or playback mode
    - Capture (webshot) works in playback mode only with full-throttle (no timing simulation)
+   - Every playback run (lighthouse, loadshow, capture) passes `requestLog` to the proxy, which writes `<artifacts>/requests.jsonl` (`--request-log`). `PlaybackProxy` deletes the file first because the proxy appends
    - Lighthouse throttling is disabled as timing is handled by the Rust proxy, and `--throttling-method=provided` makes Lighthouse report the load as observed. Do not drop it: the default `simulate` re-derives every metric from Lighthouse's own network model and ignores the proxy (psq < 0.12 did that)
 
 4. **Dependency Injection** (`dependency.ts`):
@@ -80,11 +81,12 @@ is only the bin entry point. Keeping the tree in an exported function is what
 lets `scripts/build-llm-docs.js` generate the command catalog instead of anyone
 maintaining it by hand.
 
-The `psq` command has five subcommands:
+The `psq` command has six subcommands:
 - `lighthouse [recording|playback]` - Performance testing with Lighthouse
 - `loadshow [recording|playback]` - Video generation with loadshow
 - `capture` - Screenshot capture via playback proxy (full-throttle) with optional visual diff (`--compare <file>`)
 - `proxy` - Standalone proxy server with optional recording mode (`--record <url>`) and file watching in playback mode
+- `requests compare` - Compare the `requests.jsonl` request logs of playback runs (`src/requests.ts`): normalised keys as multisets, lost / gained / new 404 / flaky
 - `llm` - Print the embedded agent reference (`--format markdown|json`)
 
 ### LLM knowledge (`llmdocs/`)

@@ -26,6 +26,8 @@ Commands:
   proxy [options]        Run the playback (or recording) proxy standalone
   capture [options]      Capture a screenshot via playback proxy and optionally
                          compare with a baseline
+  requests               Work with the request logs (requests.jsonl) that
+                         playback runs write
   llm [options]          Print the embedded reference for AI agents
   help [command]         display help for command
 ```
@@ -152,6 +154,8 @@ Options:
                            (default: "")
   -x, --exclude <pattern>  Regex patterns to exclude URLs from recording
                            (repeatable) (default: [])
+  --request-log <file>     Playback only: write one JSON line per request
+                           answered to this file (JSONL)
   -h, --help               display help for command
 ```
 
@@ -171,6 +175,56 @@ Options:
   --baseline-label <label>  Label for the baseline image (default: "前回")
   --current-label <label>   Label for the current image (default: "今回")
   -h, --help                display help for command
+```
+
+### psq requests
+
+Work with the request logs (requests.jsonl) that playback runs write
+
+```
+Usage: psq requests [options] [command]
+
+Work with the request logs (requests.jsonl) that playback runs write
+
+Options:
+  -h, --help         display help for command
+
+Commands:
+  compare [options]  Compare the requests of target runs with base runs,
+                     ignoring order: lost, gained, new 404 and flaky requests
+  help [command]     display help for command
+```
+
+#### psq requests compare
+
+Compare the requests of target runs with base runs, ignoring order: lost, gained, new 404 and flaky requests
+
+```
+Usage: psq requests compare [options]
+
+Compare the requests of target runs with base runs, ignoring order: lost,
+gained, new 404 and flaky requests
+
+Options:
+  -b, --base <path...>    Base request logs: requests.jsonl files or directories
+                          searched for them; each file is one run, their union
+                          is the reference
+  -t, --target <path...>  Target request logs: requests.jsonl files or
+                          directories searched for them
+  -r, --rules <file>      JSON file with normalisation rules added before the
+                          built-in ones
+  --drop-param <name>     Query or body parameter to ignore everywhere
+                          (repeatable) (default: [])
+  --ignore <regex>        Leave requests whose URL matches out of the comparison
+                          (repeatable) (default: [])
+  --no-default-rules      Do not use the built-in parameter list and beacon
+                          rules
+  --ignore-counts         Compare whether each request was sent, not how many
+                          times (default: false)
+  --json                  Print the result as JSON (default: false)
+  --fail-on-diff          Exit with 1 when requests were lost or new 404s
+                          appeared (default: false)
+  -h, --help              display help for command
 ```
 
 ### psq llm

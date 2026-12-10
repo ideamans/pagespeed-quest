@@ -104,6 +104,18 @@ yarn psq capture --compare baseline.png
 yarn psq capture --compare baseline.png --baseline-label "変更前" --current-label "変更後"
 ```
 
+### 編集後も同じリクエストが送られているかの確認
+
+再生する実行（`lighthouse playback`・`loadshow playback`・`capture`）は、成果物ディレクトリに `requests.jsonl` を書きます。再生プロキシが応答したリクエストを1行1 JSON で記録したもの（メソッド・URL・録画にあったか・返したステータス・POST 本文の要約）です。2つの状態の実行を、順序を問わずに比べられます。
+
+```sh
+yarn psq requests compare -b ./artifacts/baseline-1 ./artifacts/baseline-2 -t ./artifacts/trial-1 ./artifacts/trial-2
+```
+
+結果は **消えた**（基準のどの回にもあり、比較対象では減った）・**増えた**・**新規404**（比較対象が求めたが録画に無い）・**揺れ**（同じ側の回の間で数が食い違うので判定しない）に分かれます。乱数・時刻・キャッシュ避けのパラメータは比べる前に取り除き、よく知られたビーコン（Google アナリティクス・Meta ピクセル・Google 広告・Microsoft UET・TikTok）はアカウントとイベントだけに縮めます。サイト固有の規則は `--drop-param`・`--ignore`・`--rules <file.json>` で足せます。`--json` で JSON を出し、`--fail-on-diff` で消えたリクエストか新規404があれば終了コード 1 にします。`--ignore-counts` を付けると回数は問わず、送られたかどうかだけを比べます。規則の書式は `psq llm` の "Measuring" の章を見てください。
+
+`psq proxy --request-log <file>` を付けると、単独のプロキシ経由でブラウザから見たときも同じログを書きます。
+
 ## プロキシの起動
 
 ### 再生モード
