@@ -37,6 +37,8 @@
     "The Lighthouse report written by `psq lighthouse recording` measured the live site through the recording proxy and has no Traffic section. Send it aside with `-a ./artifacts/recording` and measure the baseline with `psq -i ./baseline lighthouse playback`.",
     "Never conclude from one Lighthouse run. Use one -a directory per run (the same -a overwrites), take the median of at least three runs per state, and treat differences smaller than the spread as no effect.",
     "contentFilePath in index.json is relative to the inventory directory and starts with contents/<method in lower case>/ — resolve files from it instead of guessing from the URL.",
+    "Every playback run (lighthouse playback, loadshow playback, capture) writes requests.jsonl into its -a directory: one JSON line per request the playback proxy answered. `psq requests compare -b <base runs...> -t <target runs...>` compares them as multisets of normalised keys, ignoring order, and reports Lost, Gained, New 404 (not in the recording, 404/502) and Flaky. Give at least two base runs: with one, requests that are only sometimes sent are reported as Lost instead of Flaky.",
+    "`psq requests compare` drops random, time and cache-buster parameters and keeps only the identifying parameters of known beacons (GA4 incl. server-side GTM /g/collect, Meta Pixel /tr, Google Ads, Microsoft UET, TikTok). When the same URL shows up as both Lost and Gained, a per-run parameter slipped through: add --drop-param <name> or a rule in --rules <file.json>. Only the first 1024 bytes of a POST body are seen.",
     "`psq llm` prints this reference for the exact installed version, and `psq llm --format json` returns it as an array of chapters. Read it before driving the CLI."
   ]
 }

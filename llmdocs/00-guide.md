@@ -118,6 +118,7 @@ evidence for *why* a page is slow come from `lighthouse.report.json` — see
 | `artifacts/lighthouse.digest.png` | score and metrics as an image |
 | `artifacts/loadshow.mp4` | filmstrip video of the load |
 | `artifacts/capture.png`, `capture-diff.png`, `capture-diff.txt` | screenshot and visual diff |
+| `artifacts/requests.jsonl` | every request the playback proxy answered in that run (playback runs only) — input to `psq requests compare` |
 
 ## Failure modes
 
@@ -125,6 +126,10 @@ evidence for *why* a page is slow come from `lighthouse.report.json` — see
 | --- | --- | --- |
 | `playback` serves nothing, every request 404s | the inventory is empty, or `-i` points at the wrong directory | record first; check `inventory/index.json` exists and `resources` is non-empty |
 | `unknown option '-i'` / the option is ignored | root and group options were placed after the subcommand | `psq -i ./baseline lighthouse -a ./art playback` |
+| the "after" is faster but a beacon, tag or API call no longer fires | the edit removed or broke the code that sends it — invisible in a screenshot | `psq requests compare -b <baseline runs> -t <trial runs>` and read *Lost* and *New 404* |
+| `requests compare` lists the same URL as Lost and Gained | a parameter that changes every run was not dropped | `--drop-param <name>`, or a rule in `--rules` |
+| `requests compare` reports an image or API call Lost by one, and a sibling Gained by one, on the same recording | the page re-fetches it while the browser stays (carousel, polling); the number of repeats follows the run's length | `--ignore-counts` |
+| `requests compare` reports Lost against a single base run | one run cannot separate always-sent from sometimes-sent requests | two or more base runs (`-b a b`); the disagreeing ones move to *Flaky* |
 | the "after" is faster but the page is visibly broken | a referenced resource was deleted from `index.json` but not from the HTML | run `psq capture --compare` and look at the diff before trusting any number |
 | edits to a `.js` / `.css` file seem to have no effect on transfer size | the resource has `"minify": true`, so playback re-minifies before serving | expected — the wire size reflects the minified bytes, which is what the original site shipped |
 | a smaller file loads no faster | the recording has no `formatVersion: 2` (made before psq 0.12) and replays the recorded duration | re-record |

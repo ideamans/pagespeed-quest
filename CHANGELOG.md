@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+### 0.14.0 (2026-12-10)
+
+* **Every playback run records the requests the page made.** `lighthouse playback`, `loadshow playback` and `capture` write `requests.jsonl` into the artifacts directory: one JSON line per request the playback proxy answered — method, URL, whether the recording had it (`matched`, `served`), the status returned, the response content type and, for requests with a body, its size, SHA-256 and first 1024 bytes. No extra browser is launched; the proxy sees every request anyway. An existing `requests.jsonl` in the directory is replaced
+* Add `psq requests compare -b <base runs...> -t <target runs...>`: compares request logs as multisets of normalised keys, ignoring order, and reports requests that were **lost**, **gained**, **new 404** (not in the recording) and **flaky** (counts disagree between runs of the same side, not judged). The base is the union of its runs. Random, time and cache-buster parameters are dropped, and known beacons (Google Analytics including server-side GTM, Meta Pixel, Google Ads, Microsoft UET, TikTok) are reduced to their account and event, from the query or the POST body. Site-specific rules with `--drop-param`, `--ignore`, `--rules <file.json>`; `--no-default-rules`, `--ignore-counts`, `--json`, `--fail-on-diff`
+* Add `psq proxy --request-log <file>` to write the same log from the standalone playback proxy (appended to across restarts on inventory changes)
+* **Bundle rust-http-playback-proxy 0.12.0**, which adds `playback --request-log`
+
 ### 0.13.0 (2026-11-06)
 
 * **Update dependencies to clear known vulnerabilities.** A fresh install of the package now has none (`npm audit`: 0.12.0 had 1 critical and 13 high). Lighthouse 13.6, Puppeteer 25, Prettier 3, pino 10, commander 15, execa 10. Node.js 22.19 or newer is still enough

@@ -1,6 +1,6 @@
 {
   "name": "pagespeed-quest",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "description": "A framework for efficient web front-end speed improvement",
   "main": "build/index.js",
@@ -64,7 +64,7 @@
     "pino-pretty": "^13",
     "prettier": "^3",
     "puppeteer": "^25",
-    "rust-http-playback-proxy": "0.11.1",
+    "rust-http-playback-proxy": "0.12.0",
     "tmp-promise": "^3.0.3"
   },
   "devDependencies": {

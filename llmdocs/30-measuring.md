@@ -135,6 +135,112 @@ Output: `capture.png` (rendered at 400×1600, resized to 200×800),
 Run this after **every** structural edit. A deleted script that also removed a
 banner will make every metric better and the page wrong.
 
+## Requests: did the edit stop anything from being sent?
+
+A screenshot cannot show that an analytics beacon, a conversion tag or an API
+call stopped firing. The request log can. Every `lighthouse playback`,
+`loadshow playback` and `capture` run writes `requests.jsonl` next to its other
+artifacts: one JSON line per request the playback proxy answered — `method`,
+`url`, `matched` (served from the recording), `served`
+(`recorded` / `miss` = host recorded but not this URL, 404 / `no-origin` = host
+not recorded, 502), `status`, and for POSTs a body summary (`sha256`, first
+1024 bytes). It costs nothing extra: the proxy sees every request anyway.
+
+Compare a trial with the baseline, ignoring order:
+
+```sh
+psq requests compare -b ./artifacts/baseline-1 ./artifacts/baseline-2 \
+                     -t ./artifacts/t01-defer-gtm-1 ./artifacts/t01-defer-gtm-2
+psq requests compare -b ./artifacts/baseline-* -t ./artifacts/t01-* --json   # for a script
+```
+
+`-b` / `-t` take `requests.jsonl` files or directories (searched for
+`requests.jsonl`, each file one run). Each request becomes a **normalised key**
+(method, host, path, the parameters that identify it) and the two sides are
+compared as multisets:
+
+| Section | Meaning | Action |
+| --- | --- | --- |
+| **Lost** | sent in every base run, fewer times in every target run | the edit stopped something; find out whether it matters before adopting |
+| **New 404** | answered 404 / 502 (not in the recording) in every target run, more often than in any base run | the edit asks for something the recording does not have — a renamed or moved file, a URL built differently. The page saw an error the live site would not give |
+| **Gained** | sent more times in every target run than in any base run | usually a duplicate load or an extra beacon |
+| **Flaky** | counts disagree between runs of the same side | not judged. The page itself varies; more runs shrink this list |
+
+`--fail-on-diff` exits with 1 when Lost or New 404 is non-empty.
+`--ignore-counts` compares whether each request was sent, not how many times —
+use it when the page fetches the same resource again while the browser stays
+(a carousel re-requesting its slides, polling): how many repeats a run sees
+depends on how long Lighthouse keeps the page open, so the count drifts by one
+between runs of the same recording.
+
+**Use at least two base runs.** One run cannot tell a request that is always
+sent from one that is sent now and then, and every page has some of the latter
+(lazy-loaded images, retry timers, sampling beacons). With two or more, those
+land in *Flaky* instead of *Lost*. Compare a few target runs too: the verdict
+needs every target run to agree.
+
+### Normalisation
+
+Beacons carry random numbers and times, so raw URLs never match between runs.
+By default psq:
+
+- drops cache busters and clocks by name: `_ _ts cachebuster cb correlator eid
+  ex_m gtm nocache ord rand random rnd t tag_exp timestamp ts z`, and any name
+  ending in `_ms`, `_ts`, `_et`, `_time`, `_timestamp`, `_elapsed`
+- drops values that look generated: a run of 10+ digits (epoch times, ids
+  built from them), `0.12345…`, `123456789.1700000000`, UUIDs, 16+ character
+  tokens of letters and digits, 8+ character lower-case letter-and-digit ids,
+  and values containing a 32+ character token
+- replaces generated path segments (10+ digits, UUIDs, 16+ character tokens)
+  with `*`
+- keeps only the identifying parameters of known beacons, from the query and
+  from the POST body: Google Analytics including server-side GTM's `/g/collect`
+  (`v tid en t ec ea`), Meta Pixel `/tr` (`id ev`), Google Ads / Floodlight
+  (`en label type cat src`), Microsoft UET (`ti evt ea ec el gv`), TikTok
+  (`event sdkid pixel_code`)
+- leaves out Chrome's own background traffic (clock sync, component updates,
+  `ListAccounts`), which passes through the proxy too
+
+Add rules for a site with `--drop-param <name>` / `--ignore <regex>`
+(repeatable) or a JSON file, `--rules rules.json`, checked before the built-in
+ones (the first matching rule wins):
+
+```json
+{
+  "dropParams": ["sessionid"],
+  "ignore": ["/healthcheck$"],
+  "rules": [
+    { "name": "our beacon", "host": "^collect\\.example\\.com$", "path": "^/v1/event", "method": "POST",
+      "keep": ["type", "name"], "body": "params" },
+    { "host": "^api\\.example\\.com$", "path": "^/upload", "body": "hash" },
+    { "host": "^noise\\.example$", "ignore": true }
+  ]
+}
+```
+
+`host` and `path` are regexes (the host without port, the path without query);
+`keep` lists the only parameters that count; `drop` adds names to drop;
+`body` is `none` (default), `params` (form, multipart or JSON fields count like
+query parameters) or `hash` (the body's SHA-256 is part of the key);
+`ignore: true` leaves matching requests out. `"defaults": false` in the file or
+`--no-default-rules` turns the built-in list off.
+
+Known limits:
+
+- Only the first 1024 bytes of a body are kept. Fields after that are not
+  seen, and a compressed body (`contentEncoding`) is not decoded.
+- A parameter whose value changes every run but looks like a word (an upper-case
+  random id, a page title with a counter) is not caught by default — it shows
+  up as a Lost/Gained pair with the same host and path. Drop it with
+  `--drop-param`.
+- Repeated fetches late in a run (carousels, polling) change in number with the
+  run's length. Seen as one resource Lost by 1 while a sibling is Gained by 1;
+  `--ignore-counts` removes it, at the cost of not seeing a doubled beacon.
+- Two different events that differ only in a dropped parameter become one key;
+  losing one of them still shows as a count going down.
+- The log shows what was **requested**, not whether the tag did its job. It is
+  one page load: tags that fire on interaction never run.
+
 ## Reading `summary.md`
 
 ```

@@ -7,6 +7,16 @@ import { Dependency } from './dependency.js'
 import { execLighthouse } from './lighthouse.js'
 import { packageVersion, renderLlmDocs } from './llm.js'
 import { execLoadshow } from './loadshow.js'
+import {
+  compareRequestRuns,
+  createNormalizer,
+  hasRegression,
+  loadNormalizeConfig,
+  loadRequestRuns,
+  NormalizeConfig,
+  renderCompareText,
+  REQUEST_LOG_FILE,
+} from './requests.js'
 import { DependencyInterface, DeviceType } from './types.js'
 import { execWebshotCapture, execWebshotCompare } from './webshot.js'
 
@@ -91,6 +101,7 @@ function registerLighthouseCommands(main: Command) {
     await withPlaybackProxy(
       {
         inventoryRepository,
+        requestLog: Path.join(artifactsDir, REQUEST_LOG_FILE),
       },
       dependency(),
       async (proxy) => {
@@ -159,6 +170,7 @@ function registerLoadshowCommands(main: Command) {
     await withPlaybackProxy(
       {
         inventoryRepository,
+        requestLog: Path.join(artifactsDir, REQUEST_LOG_FILE),
       },
       dependency(),
       async (proxy) => {
@@ -185,6 +197,7 @@ function registerProxyCommands(main: Command) {
   proxy.option('-p, --port <number>', 'Proxy port', '8080')
   proxy.option('-r, --record <url>', 'Recording URL to start the proxy as recording mode', '')
   proxy.option('-x, --exclude <pattern>', 'Regex patterns to exclude URLs from recording (repeatable)', collect, [])
+  proxy.option('--request-log <file>', 'Playback only: write one JSON line per request answered to this file (JSONL)')
 
   proxy.action(async () => {
     const inventoryRepository = new InventoryRepository(main.opts().inventory || './inventory')
@@ -221,8 +234,13 @@ function registerProxyCommands(main: Command) {
       )
     } else {
       // Playbackモード
+      const requestLog: string | undefined = proxy.opts().requestLog
+      let restarted = false
       while (true) {
-        await withPlaybackProxy({ inventoryRepository, port }, dependency(), async () => {
+        // The log is replaced on the first start and appended to after a restart
+        const options = { inventoryRepository, port, requestLog, appendRequestLog: restarted }
+        restarted = true
+        await withPlaybackProxy(options, dependency(), async () => {
           const watcher = Watch(inventoryRepository.dirPath, { recursive: true })
           return new Promise((ok) => {
             watcher.on('change', () => {
@@ -258,6 +276,7 @@ function registerCaptureCommands(main: Command) {
       {
         inventoryRepository,
         fullThrottle: true,
+        requestLog: Path.join(artifactsDir, REQUEST_LOG_FILE),
       },
       dependency(),
       async (proxy) => {
@@ -300,6 +319,47 @@ function registerCaptureCommands(main: Command) {
   })
 }
 
+function registerRequestsCommands(main: Command) {
+  const requests = main.command('requests')
+  requests.description(`Work with the request logs (${REQUEST_LOG_FILE}) that playback runs write`)
+
+  const compare = requests.command('compare')
+  compare.description(
+    'Compare the requests of target runs with base runs, ignoring order: lost, gained, new 404 and flaky requests',
+  )
+  compare.requiredOption(
+    '-b, --base <path...>',
+    `Base request logs: ${REQUEST_LOG_FILE} files or directories searched for them; each file is one run, their union is the reference`,
+  )
+  compare.requiredOption(
+    '-t, --target <path...>',
+    `Target request logs: ${REQUEST_LOG_FILE} files or directories searched for them`,
+  )
+  compare.option('-r, --rules <file>', 'JSON file with normalisation rules added before the built-in ones')
+  compare.option('--drop-param <name>', 'Query or body parameter to ignore everywhere (repeatable)', collect, [])
+  compare.option('--ignore <regex>', 'Leave requests whose URL matches out of the comparison (repeatable)', collect, [])
+  compare.option('--no-default-rules', 'Do not use the built-in parameter list and beacon rules')
+  compare.option('--ignore-counts', 'Compare whether each request was sent, not how many times', false)
+  compare.option('--json', 'Print the result as JSON', false)
+  compare.option('--fail-on-diff', 'Exit with 1 when requests were lost or new 404s appeared', false)
+  compare.action(async () => {
+    const opts = compare.opts()
+    const config: NormalizeConfig = opts.rules ? await loadNormalizeConfig(opts.rules) : {}
+    if (opts.defaultRules === false) config.defaults = false
+    config.dropParams = [...(config.dropParams ?? []), ...(opts.dropParam ?? [])]
+    config.ignore = [...(config.ignore ?? []), ...(opts.ignore ?? [])]
+
+    const result = compareRequestRuns(
+      await loadRequestRuns(opts.base),
+      await loadRequestRuns(opts.target),
+      createNormalizer(config),
+      { ignoreCounts: !!opts.ignoreCounts },
+    )
+    process.stdout.write(opts.json ? JSON.stringify(result, null, 2) + '\n' : renderCompareText(result))
+    if (opts.failOnDiff && hasRegression(result)) process.exitCode = 1
+  })
+}
+
 function registerLlmCommands(main: Command) {
   const llm = main.command('llm')
   llm.description('Print the embedded reference for AI agents')
@@ -327,6 +387,7 @@ export function createProgram(): Command {
   registerLoadshowCommands(main)
   registerProxyCommands(main)
   registerCaptureCommands(main)
+  registerRequestsCommands(main)
   registerLlmCommands(main)
 
   return main
