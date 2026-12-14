@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+### 0.13.1 (2026-12-14)
+
+* **Bundle loadshow v1.6.3.** On Linux, `psq loadshow` videos played about three times too fast: the H.264 encoder wrote every frame once at a fixed frame rate, so a 10-second load became a 3-second video. Frames are now held until the next one's timestamp, as on macOS and Windows. The durations in `summary.md` were always right
+* The banner stage of `psq loadshow` now uses `CHROME_PATH`, like the recording stage. Where only that Chrome can start, recording used to succeed and the banner fail with `websocket url timeout reached`
+
 ### 0.13.0 (2026-11-06)
 
 * **Update dependencies to clear known vulnerabilities.** A fresh install of the package now has none (`npm audit`: 0.12.0 had 1 critical and 13 high). Lighthouse 13.6, Puppeteer 25, Prettier 3, pino 10, commander 15, execa 10. Node.js 22.19 or newer is still enough

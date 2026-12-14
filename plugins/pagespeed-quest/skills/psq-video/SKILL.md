@@ -103,3 +103,5 @@ to edit between the two takes.
 | the pair is unlabelled | `-c` omitted | re-film; do not annotate afterwards in an editor, the credit is baked per frame |
 | ffmpeg stacking fails on size mismatch | different device types between the two runs | both sides must come from the same recording, so `deviceType` matches |
 | the video is much faster than the real site | the recording was replayed with a full-throttle command | `capture` is full-throttle; `loadshow playback` is not — check which was run |
+| on Linux, the video plays about three times too fast (a 10-second load in about 3 seconds) | psq 0.13.0 and earlier bundle loadshow v1.5.0, whose Linux H.264 encoder ignored frame timestamps | upgrade to psq 0.13.1 or later (loadshow v1.6.3); `artifacts/loadshow/summary.md` gives the true duration |
+| on Linux, recording succeeds but the banner stage fails with `websocket url timeout reached` | the system Chrome cannot start (e.g. blocked by AppArmor) and loadshow v1.5.0 ignored `CHROME_PATH` for the banner | upgrade to psq 0.13.1 or later and set `CHROME_PATH` to a Chrome that starts |
